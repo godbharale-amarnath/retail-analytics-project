@@ -1,0 +1,249 @@
+
+-- =====================================================
+-- RETAIL ANALYTICS PROJECT
+-- DAY 35: FINAL SQL SUBMISSION
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS retail_analytics;
+USE retail_analytics;
+
+-- IMPORTANT:
+-- Import transformed_retail_sales.csv into MySQL first.
+-- Use the table name: retail_sales.
+-- The queries below assume these column names exist:
+-- order_id, order_date, customer_id, product_id, product,
+-- category, city, state, region, quantity, unit_price,
+-- discount_pct, sales_amount, profit, payment_method,
+-- customer_type.
+
+-- 1. VIEW SAMPLE DATA
+SELECT *
+FROM retail_sales
+LIMIT 10;
+
+
+-- 2. DATASET OVERVIEW
+SELECT
+    COUNT(*) AS total_rows,
+    COUNT(DISTINCT order_id) AS unique_orders,
+    COUNT(DISTINCT customer_id) AS unique_customers,
+    COUNT(DISTINCT product_id) AS unique_products,
+    COUNT(DISTINCT category) AS total_categories
+FROM retail_sales;
+
+
+-- 3. CHECK MISSING VALUES
+SELECT
+    SUM(CASE WHEN order_id IS NULL THEN 1 ELSE 0 END)
+        AS missing_order_id,
+    SUM(CASE WHEN customer_id IS NULL THEN 1 ELSE 0 END)
+        AS missing_customer_id,
+    SUM(CASE WHEN order_date IS NULL THEN 1 ELSE 0 END)
+        AS missing_order_date,
+    SUM(CASE WHEN category IS NULL THEN 1 ELSE 0 END)
+        AS missing_category,
+    SUM(CASE WHEN sales_amount IS NULL THEN 1 ELSE 0 END)
+        AS missing_sales,
+    SUM(CASE WHEN profit IS NULL THEN 1 ELSE 0 END)
+        AS missing_profit
+FROM retail_sales;
+
+
+-- 4. TOTAL REVENUE, PROFIT AND PROFIT MARGIN
+SELECT
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit,
+    ROUND(
+        100.0 * SUM(profit) /
+        NULLIF(SUM(sales_amount), 0), 2
+    ) AS profit_margin_percent
+FROM retail_sales;
+
+
+-- 5. TOTAL ORDERS AND CUSTOMERS
+SELECT
+    COUNT(DISTINCT order_id) AS total_orders,
+    COUNT(DISTINCT customer_id) AS total_customers,
+    ROUND(
+        SUM(sales_amount) /
+        NULLIF(COUNT(DISTINCT order_id), 0), 2
+    ) AS average_revenue_per_order
+FROM retail_sales;
+
+
+-- 6. CATEGORY-WISE PERFORMANCE
+SELECT
+    category,
+    ROUND(SUM(sales_amount), 2) AS revenue,
+    ROUND(SUM(profit), 2) AS profit,
+    ROUND(
+        100.0 * SUM(profit) /
+        NULLIF(SUM(sales_amount), 0), 2
+    ) AS profit_margin_percent
+FROM retail_sales
+GROUP BY category
+ORDER BY revenue DESC;
+
+
+-- 7. STATE-WISE REVENUE
+SELECT
+    state,
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+GROUP BY state
+ORDER BY total_revenue DESC;
+
+
+-- 8. REGION-WISE PERFORMANCE
+SELECT
+    region,
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+GROUP BY region
+ORDER BY total_revenue DESC;
+
+
+-- 9. TOP 10 PRODUCTS BY REVENUE
+SELECT
+    product_id,
+    product,
+    category,
+    SUM(quantity) AS total_quantity,
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+GROUP BY product_id, product, category
+ORDER BY total_revenue DESC
+LIMIT 10;
+
+
+-- 10. BOTTOM 10 PRODUCTS BY REVENUE
+SELECT
+    product_id,
+    product,
+    category,
+    ROUND(SUM(sales_amount), 2) AS total_revenue
+FROM retail_sales
+GROUP BY product_id, product, category
+ORDER BY total_revenue ASC
+LIMIT 10;
+
+
+-- 11. CUSTOMER-WISE PERFORMANCE
+SELECT
+    customer_id,
+    COUNT(DISTINCT order_id) AS total_orders,
+    ROUND(SUM(sales_amount), 2) AS total_spend,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+GROUP BY customer_id
+ORDER BY total_spend DESC
+LIMIT 10;
+
+
+-- 12. REPEAT VS NEW CUSTOMERS
+SELECT
+    customer_id,
+    COUNT(DISTINCT order_id) AS order_count
+FROM retail_sales
+GROUP BY customer_id
+HAVING COUNT(DISTINCT order_id) > 1
+ORDER BY order_count DESC;
+
+
+-- 13. PAYMENT METHOD ANALYSIS
+SELECT
+    payment_method,
+    COUNT(DISTINCT order_id) AS total_orders,
+    ROUND(SUM(sales_amount), 2) AS total_revenue
+FROM retail_sales
+GROUP BY payment_method
+ORDER BY total_revenue DESC;
+
+
+-- 14. CUSTOMER TYPE ANALYSIS
+SELECT
+    customer_type,
+    COUNT(DISTINCT customer_id) AS customers,
+    COUNT(DISTINCT order_id) AS orders,
+    ROUND(SUM(sales_amount), 2) AS revenue,
+    ROUND(SUM(profit), 2) AS profit
+FROM retail_sales
+GROUP BY customer_type
+ORDER BY revenue DESC;
+
+
+-- 15. MONTHLY SALES TREND
+-- Rows with missing order_date are excluded.
+SELECT
+    YEAR(order_date) AS sales_year,
+    MONTH(order_date) AS sales_month,
+    ROUND(SUM(sales_amount), 2) AS monthly_revenue,
+    ROUND(SUM(profit), 2) AS monthly_profit
+FROM retail_sales
+WHERE order_date IS NOT NULL
+GROUP BY YEAR(order_date), MONTH(order_date)
+ORDER BY sales_year, sales_month;
+
+
+-- 16. YEAR-WISE SALES
+SELECT
+    YEAR(order_date) AS sales_year,
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+WHERE order_date IS NOT NULL
+GROUP BY YEAR(order_date)
+ORDER BY sales_year;
+
+
+-- 17. DISCOUNT ANALYSIS
+SELECT
+    discount_pct,
+    COUNT(*) AS transaction_rows,
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit
+FROM retail_sales
+GROUP BY discount_pct
+ORDER BY discount_pct;
+
+
+-- 18. QUANTITY AND SALES CHECKS
+SELECT
+    SUM(CASE WHEN quantity < 0 THEN 1 ELSE 0 END)
+        AS negative_quantity_rows,
+    SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END)
+        AS zero_quantity_rows,
+    SUM(CASE WHEN sales_amount < 0 THEN 1 ELSE 0 END)
+        AS negative_sales_rows
+FROM retail_sales;
+
+
+-- 19. CATEGORY AND STATE COMPARISON
+SELECT
+    state,
+    category,
+    ROUND(SUM(sales_amount), 2) AS revenue,
+    ROUND(SUM(profit), 2) AS profit
+FROM retail_sales
+GROUP BY state, category
+ORDER BY state, revenue DESC;
+
+
+-- 20. FINAL KPI SUMMARY
+SELECT
+    ROUND(SUM(sales_amount), 2) AS total_revenue,
+    ROUND(SUM(profit), 2) AS total_profit,
+    COUNT(DISTINCT order_id) AS total_orders,
+    COUNT(DISTINCT customer_id) AS total_customers,
+    ROUND(
+        SUM(sales_amount) /
+        NULLIF(COUNT(DISTINCT order_id), 0), 2
+    ) AS average_order_revenue,
+    ROUND(
+        100.0 * SUM(profit) /
+        NULLIF(SUM(sales_amount), 0), 2
+    ) AS profit_margin_percent
+FROM retail_sales;
